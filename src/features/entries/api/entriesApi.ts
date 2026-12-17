@@ -1,14 +1,14 @@
 import { baseApi } from '../../../app/api/baseApi'
-import type { PaginatedResponse } from '../../../types/common.types'
-import type { CrowdEntry, EntriesQueryParams } from '../types/entries.types'
+import { API_ENDPOINTS } from '../../../lib/constants'
+import type { EntryExitRequest, EntryExitResponse } from '../types/entries.types'
 
 export const entriesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getEntries: builder.query<PaginatedResponse<CrowdEntry>, EntriesQueryParams>({
-      query: (params) => ({ url: '/entries', params }),
-      providesTags: [{ type: 'Entries', id: 'LIST' }],
+    getEntryExitHistory: builder.query<EntryExitResponse, EntryExitRequest>({
+      query: (body) => ({ url: API_ENDPOINTS.analytics.entryExit, method: 'POST', body }),
+      providesTags: (_result, _error, { siteId }) => [{ type: 'Entries', id: `${siteId}-LIST` }],
     }),
   }),
 })
 
-export const { useGetEntriesQuery } = entriesApi
+export const { useGetEntryExitHistoryQuery } = entriesApi
