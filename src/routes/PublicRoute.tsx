@@ -1,6 +1,8 @@
-import { Outlet } from 'react-router'
+import { Navigate, Outlet } from 'react-router'
+import { useAppSelector } from '../app/hooks'
+import { APP_ROUTES } from '../lib/constants'
 
-// TODO: Redirect signed-in users if the product requires it.
 export default function PublicRoute() {
-  return <Outlet />
+  const accessToken = useAppSelector((state) => state.auth.accessToken)
+  return accessToken ? <Navigate to={APP_ROUTES.overview} replace /> : <Outlet />
 }

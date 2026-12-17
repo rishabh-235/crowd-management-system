@@ -1,5 +1,24 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
+export const API_ENDPOINTS = {
+  auth: {
+    login: '/auth/login',
+  },
+  dashboard: {
+    overview: '/dashboard/overview',
+  },
+  entries: {
+    list: '/entries',
+  },
+  alerts: {
+    list: '/alerts',
+  },
+} as const
+
+export const STORAGE_KEYS = {
+  authSession: 'crowd-management-auth-session',
+} as const
+
 export const API_TAGS = [
   'Auth',
   'Dashboard',

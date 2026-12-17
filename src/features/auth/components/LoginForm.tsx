@@ -1,11 +1,64 @@
 ﻿import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { SubmitEvent as ReactSubmitEvent } from 'react'
+
+import type { SerializedError } from '@reduxjs/toolkit'
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query'
+import { useLocation, useNavigate } from 'react-router'
+import { useAppDispatch } from '../../../app/hooks'
+import { APP_ROUTES } from '../../../lib/constants'
+import { useLoginMutation } from '../api/authApi'
+import { saveAuthSession } from '../authSessionStorage'
+import { setCredentials } from '../authSlice'
+
+function getLoginErrorMessage(error: FetchBaseQueryError | SerializedError | undefined) {
+  if (!error) return ''
+
+  if ('status' in error) {
+    if (error.status === 'FETCH_ERROR') return 'Unable to reach the server. Check your connection and try again.'
+    if (error.status === 401) return 'The email or password is incorrect.'
+
+    if ('data' in error && error.data && typeof error.data === 'object') {
+      const data = error.data as Record<string, unknown>
+      if (typeof data.message === 'string') return data.message
+      if (typeof data.detail === 'string') return data.detail
+    }
+
+    return 'Login failed. Please try again.'
+  }
+
+  return error.message || 'Login failed. Please try again.'
+}
 
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
+  const [responseError, setResponseError] = useState('')
+  const [login, { isLoading, error }] = useLoginMutation()
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? APP_ROUTES.overview
+  const errorMessage = responseError || getLoginErrorMessage(error)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: ReactSubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    setResponseError('')
+    const formData = new FormData(event.currentTarget)
+    const email = String(formData.get('email') ?? '').trim()
+    const password = String(formData.get('password') ?? '')
+
+    const result = await login({ email, password })
+    if (!('data' in result) || !result.data) return
+
+    const response = result.data
+    if (typeof response.token !== 'string' || !response.token.trim()) {
+      setResponseError('The login response did not include a token.')
+      return
+    }
+
+    const authSession = { ...response, token: response.token.trim() }
+    saveAuthSession(authSession)
+    dispatch(setCredentials(authSession))
+    navigate(returnTo, { replace: true })
   }
 
   return (
@@ -32,21 +85,22 @@ export default function LoginForm() {
         </div>
       </header>
 
-      <form className="space-y-5 px-7 py-7 sm:px-8 sm:py-8" onSubmit={handleSubmit}>
+      <form className="space-y-5 px-7 py-7 sm:px-8 sm:py-8" onSubmit={handleSubmit} aria-busy={isLoading}>
         <div className="relative">
           <label
             className="absolute -top-2 left-3 z-10 bg-white px-1 text-sm text-slate-600"
             htmlFor="login-id"
           >
-            Log In <span aria-hidden="true">*</span>
+            Email <span aria-hidden="true">*</span>
           </label>
           <input
             autoComplete="username"
             className="h-14 w-full rounded border border-slate-300 px-3 pt-1 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
             id="login-id"
-            name="username"
-            placeholder="Enter your login"
+            name="email"
+            placeholder="Enter your email"
             required
+            type="email"
           />
         </div>
 
@@ -87,11 +141,14 @@ export default function LoginForm() {
           </button>
         </div>
 
+        {errorMessage && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{errorMessage}</p>}
+
         <button
-          className="h-13 w-full rounded-lg bg-teal-600 text-lg font-medium text-white transition hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="h-13 w-full rounded-lg bg-teal-600 text-lg font-medium text-white transition hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70"
+          disabled={isLoading}
           type="submit"
         >
-          Login
+          {isLoading ? 'Logging in…' : 'Login'}
         </button>
       </form>
     </section>

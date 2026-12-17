@@ -13,6 +13,6 @@ export interface LoginCredentials {
 }
 
 export interface LoginResponse {
-  accessToken: string
-  user: User
+  token: string
+  user?: User
 }
