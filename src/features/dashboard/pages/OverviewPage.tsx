@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useOutletContext } from 'react-router'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import type { DashboardOutletContext } from '../../../layouts/dashboardContext.types'
@@ -7,9 +7,12 @@ import Spinner from '../../../components/feedback/Spinner'
 import MetricCard from '../components/MetricCard'
 import {
   getDemographicsBreakdown,
+  getDemographicsBreakdownFromCounts,
   getDemographicsChartData,
   getTotalOccupancy,
   getOccupancyChartData,
+  mergeLiveDemographicsPoints,
+  mergeLiveOccupancyPoints,
 } from '../components/dashboardChartData'
 import { useDashboardData } from '../hooks/useDashboardData'
 
@@ -22,11 +25,26 @@ function ChartFallback({ className, title }: { className: string; title: string 
 }
 
 export default function OverviewPage() {
-  const { siteId, fromUtc, toUtc, dateRangeLabel, isSitesLoading, simulation } = useOutletContext<DashboardOutletContext>()
+  const { siteId, fromUtc, toUtc, dateRangeLabel, isSitesLoading, siteTimezone, liveSnapshot } = useOutletContext<DashboardOutletContext>()
   const analytics = useDashboardData({ siteId, fromUtc, toUtc })
   const occupancyData = getOccupancyChartData(analytics.occupancy.currentData, dateRangeLabel)
   const demographicsData = getDemographicsChartData(analytics.demographics.currentData, dateRangeLabel)
-  const demographicsBreakdown = getDemographicsBreakdown(analytics.demographics.currentData)
+  const useLiveData = dateRangeLabel === 'Today' && Boolean(liveSnapshot)
+  const chartOccupancyData = useMemo(
+    () => useLiveData && liveSnapshot
+      ? mergeLiveOccupancyPoints(occupancyData, liveSnapshot.history, siteTimezone)
+      : occupancyData,
+    [liveSnapshot, occupancyData, siteTimezone, useLiveData],
+  )
+  const chartDemographicsData = useMemo(
+    () => useLiveData && liveSnapshot
+      ? mergeLiveDemographicsPoints(demographicsData, liveSnapshot.history, siteTimezone)
+      : demographicsData,
+    [demographicsData, liveSnapshot, siteTimezone, useLiveData],
+  )
+  const demographicsBreakdown = useLiveData && liveSnapshot
+    ? getDemographicsBreakdownFromCounts(liveSnapshot.genderCount)
+    : getDemographicsBreakdown(analytics.demographics.currentData)
   const waitingForSite = isSitesLoading && !siteId
   const errors: Array<{ label: string; error: unknown }> = []
   if (analytics.footfall.error) errors.push({ label: 'Footfall', error: analytics.footfall.error })
@@ -47,7 +65,7 @@ export default function OverviewPage() {
           <MetricCard label="Avg Dwell Time" value={formatDwellMinutes(analytics.dwell.currentData?.avgDwellMinutes)} loading={waitingForSite || (analytics.dwell.isFetching && !analytics.dwell.currentData)} />
         </div>
         <Suspense fallback={<ChartFallback className="occupancy-chart-card" title="Overall Occupancy" />}>
-          <OccupancyChart data={occupancyData} isLoading={waitingForSite || (analytics.occupancy.isFetching && !analytics.occupancy.currentData)} simulation={simulation} />
+          <OccupancyChart data={chartOccupancyData} isLoading={waitingForSite || (analytics.occupancy.isFetching && !analytics.occupancy.currentData)} />
         </Suspense>
       </section>
 
@@ -58,7 +76,7 @@ export default function OverviewPage() {
             <DemographicsDonut data={demographicsBreakdown} isLoading={waitingForSite || (analytics.demographics.isFetching && !analytics.demographics.currentData)} />
           </Suspense>
           <Suspense fallback={<ChartFallback className="demographics-card timeline-card" title="Demographics Analysis" />}>
-            <DemographicsTimeline data={demographicsData} isLoading={waitingForSite || (analytics.demographics.isFetching && !analytics.demographics.currentData)} />
+            <DemographicsTimeline data={chartDemographicsData} isLoading={waitingForSite || (analytics.demographics.isFetching && !analytics.demographics.currentData)} />
           </Suspense>
         </div>
       </section>

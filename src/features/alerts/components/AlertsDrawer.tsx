@@ -1,18 +1,27 @@
 import { useEffect } from 'react'
 import AlertItem from './AlertItem'
+import { ALERT_SEVERITIES } from '../../../lib/constants'
 import type { AlertSeverity } from '../types/alerts.types'
+import type { RealtimeAlertEvent } from '../../realtime/realtime.types'
 
-const alerts: Array<{ name: string; zone: string; severity: AlertSeverity }> = [
-  { name: 'Ahmad Entered', zone: 'Zone A', severity: 'high' },
-  { name: 'Mathew Entered', zone: 'Zone b', severity: 'medium' },
-  { name: 'Rony Entered', zone: 'Zone b', severity: 'high' },
-  { name: 'Rony Entered', zone: 'Zone b', severity: 'low' },
-  { name: 'Rony Entered', zone: 'Zone b', severity: 'low' },
-  { name: 'Rony Entered', zone: 'Zone b', severity: 'high' },
-  { name: 'Rony Entered', zone: 'Zone b', severity: 'high' },
-]
+interface AlertsDrawerProps {
+  alerts: RealtimeAlertEvent[]
+  onClose: () => void
+}
 
-export default function AlertsDrawer({ onClose }: { onClose: () => void }) {
+function getSeverity(severity: string): AlertSeverity {
+  const normalized = severity.toLowerCase() as AlertSeverity
+  return ALERT_SEVERITIES.includes(normalized) ? normalized : 'low'
+}
+
+function formatDirection(direction: string) {
+  const normalized = direction.toLowerCase()
+  if (normalized === 'entry' || normalized === 'entered') return 'Entered'
+  if (normalized === 'exit' || normalized === 'exited') return 'Exited'
+  return direction.charAt(0).toUpperCase() + direction.slice(1)
+}
+
+export default function AlertsDrawer({ alerts, onClose }: AlertsDrawerProps) {
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -29,7 +38,8 @@ export default function AlertsDrawer({ onClose }: { onClose: () => void }) {
           <button className="alerts-close" onClick={onClose} aria-label="Close alerts"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         </header>
         <div className="alerts-list">
-          {alerts.map((alert, index) => <AlertItem key={`${alert.name}-${index}`} {...alert} featured={index === 0} />)}
+          {alerts.length === 0 && <p className="entries-message">No live alerts for this site.</p>}
+          {alerts.map((alert, index) => <AlertItem key={alert.eventId} name={`${alert.personName} ${formatDirection(alert.direction)}`} zone={alert.zoneName} severity={getSeverity(alert.severity)} timestamp={alert.ts} featured={index === 0} />)}
         </div>
       </aside>
     </div>

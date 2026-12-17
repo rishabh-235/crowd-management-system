@@ -72,19 +72,6 @@
 .date-menu { right: 0; min-width: 200px; }
 .site-menu-message { padding: 9px 11px; color: #737a7d; white-space: nowrap; }
 .site-button:disabled { color: #737a7d; cursor: wait; }
-.chart-live-marker { position: absolute; z-index: 1; top: 32%; bottom: 16%; left: 80%; border-left: 1px dashed #cf4545; pointer-events: none; }
-.chart-live-button { position: absolute; z-index: 2; top: 57px; left: 80%; min-width: 28px; height: 48px; padding: 5px 6px; transform: translateX(-50%); border: 1px solid #c83e43; border-radius: 5px; background: #fff; color: #b92e35!important; font-size: 10px!important; font-weight: 700!important; letter-spacing: .08em; writing-mode: vertical-rl; cursor: pointer; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
-.chart-live-button:hover { background: #fff1f1; box-shadow: 0 2px 8px #b92e3526; }
-.chart-live-button.running { background: #c83e43; color: #fff!important; }
-.chart-live-button.running:hover { background: #ad2d33; }
-.chart-live-button:disabled { cursor: wait; opacity: .7; }
-.chart-live-button:focus-visible { outline: 2px solid #8b2228; outline-offset: 2px; }
-.chart-live-marker.running { border-left-style: solid; }
-.simulation-toast { position: fixed; z-index: 50; top: 78px; right: 24px; display: flex; min-width: 260px; max-width: min(420px, calc(100vw - 32px)); align-items: center; justify-content: space-between; gap: 16px; padding: 13px 14px; border: 1px solid #d7e7df; border-left: 4px solid #37a878; border-radius: 7px; background: #fff; box-shadow: 0 8px 24px #17212b1f; color: #252b2d; }
-.simulation-toast.info { border-color: #d9e3ef; border-left-color: #4d8bd0; }
-.simulation-toast.error { border-color: #f0d6d6; border-left-color: #c83e43; }
-.simulation-toast-message { line-height: 1.4; }
-.simulation-toast-dismiss { flex: 0 0 auto; padding: 2px 5px!important; border: 0; background: transparent; color: #687174!important; font-size: 19px!important; line-height: 1; cursor: pointer; }
 .dashboard-error { margin: 0 0 8px; color: #b42318; font-size: 13px; }
 .dashboard-spinner { display: inline-block; flex: 0 0 auto; border: 3px solid #dceaea; border-top-color: #399999; border-right-color: #399999; border-radius: 50%; animation: dashboard-spin .75s linear infinite; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }

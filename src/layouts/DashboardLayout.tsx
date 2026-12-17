@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { useAppDispatch } from "../app/hooks";
 import { baseApi } from "../app/api/baseApi";
@@ -10,8 +10,9 @@ import { useGetSitesQuery } from "../features/sites/api/sitesApi";
 import { APP_ROUTES } from "../lib/constants";
 import { getUtcRange } from "../lib/dateRange";
 import type { DashboardDateRange } from "./dashboardContext.types";
-import { useSimulationControl } from "../features/simulation/hooks/useSimulationControl";
-import SimulationToast from "../features/simulation/components/SimulationToast";
+import { useRealtimeUpdates } from "../features/realtime/useRealtimeUpdates";
+import { applyLiveOccupancyUpdate } from "../features/realtime/realtimeState";
+import type { LiveSiteSnapshot, RealtimeAlertEvent, RealtimeEvent } from "../features/realtime/realtime.types";
 import "../styles/dashboard.css";
 
 type IconName =
@@ -135,7 +136,30 @@ export default function DashboardLayout() {
   const [language, setLanguage] = useState<"En" | "ع">("En");
   const [dateMenuOpen, setDateMenuOpen] = useState(false);
   const [dateLabel, setDateLabel] = useState<DashboardDateRange>("Today");
-  const simulation = useSimulationControl();
+  const [liveSnapshots, setLiveSnapshots] = useState<Record<string, LiveSiteSnapshot>>({});
+  const [realtimeAlerts, setRealtimeAlerts] = useState<RealtimeAlertEvent[]>([]);
+
+  const handleRealtimeUpdate = useCallback((event: RealtimeEvent) => {
+    if (event.type === "live_occupancy") {
+      setLiveSnapshots((current) => ({
+        ...current,
+        [event.payload.siteId]: applyLiveOccupancyUpdate(
+          current[event.payload.siteId],
+          event.payload,
+        ),
+      }));
+      return;
+    }
+
+    if (event.type === "alert") {
+      setRealtimeAlerts((current) => [
+        event.payload,
+        ...current.filter((alert) => alert.eventId !== event.payload.eventId),
+      ].slice(0, 50));
+    }
+  }, []);
+
+  useRealtimeUpdates(handleRealtimeUpdate);
   const sitesQuery = useGetSitesQuery();
   const sites = useMemo(
     () => sitesQuery.currentData ?? [],
@@ -293,23 +317,19 @@ export default function DashboardLayout() {
               ...dateRange,
               dateRangeLabel: dateLabel,
               isSitesLoading: sitesQuery.isFetching,
-              simulation: {
-                isRunning: simulation.isRunning,
-                isLoading: simulation.isLoading,
-                toggleSimulation: simulation.toggleSimulation,
-              },
+              siteTimezone,
+              liveSnapshot: liveSnapshots[siteId],
             }}
           />
         </main>
       </div>
 
-      {simulation.notice && (
-        <SimulationToast
-          notice={simulation.notice}
-          onDismiss={simulation.dismissNotice}
+      {alertsOpen && (
+        <AlertsDrawer
+          alerts={realtimeAlerts.filter((alert) => !siteId || alert.siteId === siteId)}
+          onClose={() => setAlertsOpen(false)}
         />
       )}
-      {alertsOpen && <AlertsDrawer onClose={() => setAlertsOpen(false)} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { SimulationControlContext } from '../features/simulation/types/simulation.types'
+import type { LiveSiteSnapshot } from '../features/realtime/realtime.types'
 
 export type DashboardDateRange = 'Today' | 'Yesterday' | 'Last 7 days' | 'Last 30 days'
 
@@ -8,5 +8,6 @@ export interface DashboardOutletContext {
   toUtc: number
   dateRangeLabel: DashboardDateRange
   isSitesLoading: boolean
-  simulation: SimulationControlContext
+  siteTimezone: string
+  liveSnapshot?: LiveSiteSnapshot
 }

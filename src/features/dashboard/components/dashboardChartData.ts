@@ -4,6 +4,7 @@ import type {
   DemographicsBucket,
   OccupancyBucket,
 } from '../types/dashboard.types'
+import type { LiveOccupancyHistoryPoint } from '../../realtime/realtime.types'
 
 export interface OccupancyChartPoint {
   label: string
@@ -199,11 +200,94 @@ export function getDemographicsBreakdown(response: AnalyticsBuckets<Demographics
   const total = male + female
   if (total === 0) return []
 
-  const malePercent = Math.round((male / total) * 100)
+  return getDemographicsBreakdownFromCounts({ male, female })
+}
+
+export function getDemographicsBreakdownFromCounts(counts: { male: number; female: number }): DemographicsSegment[] {
+  const total = counts.male + counts.female
+  if (total === 0) return []
+
+  const malePercent = Math.round((counts.male / total) * 100)
   return [
     { name: 'Male', value: malePercent, color: '#86b3b5' },
     { name: 'Female', value: 100 - malePercent, color: '#b9dfe0' },
   ]
+}
+
+function formatLiveHourLabel(timestamp: number, timezone: string) {
+  let hour: string
+  try {
+    hour = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(timestamp)
+  } catch {
+    hour = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'UTC',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(timestamp)
+  }
+  return `${hour.padStart(2, '0')}:00`
+}
+
+function mergeLivePoints<T extends { label: string }>(
+  historical: T[],
+  live: Array<{ ts: number; point: T }>,
+) {
+  const latestLiveByHour = new Map<string, { ts: number; point: T }>()
+  live.forEach(({ ts, point }) => {
+    const previous = latestLiveByHour.get(point.label)
+    if (!previous || ts >= previous.ts) latestLiveByHour.set(point.label, { ts, point })
+  })
+
+  const pointsByTime = new Map(historical.map((point) => [point.label, point]))
+  latestLiveByHour.forEach(({ point }, label) => pointsByTime.set(label, point))
+  const latestLiveEvent = live.reduce<{ ts: number; point: T } | undefined>(
+    (latest, point) => !latest || point.ts > latest.ts ? point : latest,
+    undefined,
+  )
+  const latestLiveLabel = latestLiveEvent?.point.label
+
+  return [...pointsByTime.values()]
+    .filter((point) => !latestLiveLabel || point.label <= latestLiveLabel)
+    .sort((left, right) => left.label.localeCompare(right.label))
+}
+
+export function mergeLiveOccupancyPoints(
+  historical: OccupancyChartPoint[],
+  live: LiveOccupancyHistoryPoint[],
+  timezone: string,
+): OccupancyChartPoint[] {
+  return mergeLivePoints(
+    historical,
+    live.map((point) => ({
+      ts: point.ts,
+      point: {
+        label: formatLiveHourLabel(point.ts, timezone),
+        count: point.siteOccupancy,
+      },
+    })),
+  )
+}
+
+export function mergeLiveDemographicsPoints(
+  historical: DemographicsChartPoint[],
+  live: LiveOccupancyHistoryPoint[],
+  timezone: string,
+): DemographicsChartPoint[] {
+  return mergeLivePoints(
+    historical,
+    live.map((point) => ({
+      ts: point.ts,
+      point: {
+        label: formatLiveHourLabel(point.ts, timezone),
+        male: point.genderCount.male,
+        female: point.genderCount.female,
+      },
+    })),
+  )
 }
 
 export function getTotalOccupancy(points: OccupancyChartPoint[]) {

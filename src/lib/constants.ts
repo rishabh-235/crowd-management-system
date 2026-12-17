@@ -11,10 +11,6 @@ export const API_ENDPOINTS = {
     demographics: '/analytics/demographics',
     entryExit: '/analytics/entry-exit',
   },
-  simulation: {
-    start: '/sim/start',
-    stop: '/sim/stop',
-  },
   sites: {
     list: '/sites',
     detail: (siteId: string) => `/sites/${encodeURIComponent(siteId)}`,
