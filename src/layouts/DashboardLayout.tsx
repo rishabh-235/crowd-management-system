@@ -131,7 +131,9 @@ export default function DashboardLayout() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [sidebarCompact, setSidebarCompact] = useState(false);
+  const [sidebarCompact, setSidebarCompact] = useState(() =>
+    window.matchMedia("(max-width: 1100px)").matches,
+  );
   const [selectedSiteId, setSelectedSiteId] = useState("");
   const [language, setLanguage] = useState<"En" | "ع">("En");
   const [dateMenuOpen, setDateMenuOpen] = useState(false);
