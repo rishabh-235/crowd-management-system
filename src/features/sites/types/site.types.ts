@@ -1,9 +1,14 @@
-export type SiteStatus = 'active' | 'inactive'
+export interface SiteZone {
+  zoneId: string
+  name: string
+  securityLevel: string
+}
 
 export interface Site {
-  id: string
+  siteId: string
   name: string
-  location: string
-  capacity: number
-  status: SiteStatus
+  timezone: string
+  country: string
+  city: string
+  zones: SiteZone[]
 }

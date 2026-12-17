@@ -1,13 +1,11 @@
 import { DEFAULT_PAGE_SIZE } from '../../../lib/constants'
-import { useGetEntriesQuery } from '../api/entriesApi'
-import type { EntriesQueryParams } from '../types/entries.types'
+import { useGetEntryExitHistoryQuery } from '../api/entriesApi'
+import type { EntryExitRequest } from '../types/entries.types'
 
-export function useEntries(params: Partial<EntriesQueryParams> = {}) {
-  const query = {
-    ...params,
-    page: params.page ?? 1,
-    pageSize: params.pageSize ?? DEFAULT_PAGE_SIZE,
-  }
-
-  return useGetEntriesQuery(query)
+export function useEntries(request: Omit<EntryExitRequest, 'pageSize' | 'pageNumber'>, pageNumber: number) {
+  return useGetEntryExitHistoryQuery({
+    ...request,
+    pageSize: DEFAULT_PAGE_SIZE,
+    pageNumber,
+  }, { skip: !request.siteId })
 }

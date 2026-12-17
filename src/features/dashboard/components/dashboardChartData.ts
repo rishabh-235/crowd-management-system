@@ -1,31 +1,214 @@
-export const dashboardHourTicks = Array.from({ length: 11 }, (_, index) => `${String(index + 8).padStart(2, '0')}:00`)
+import type { DashboardDateRange } from '../../../layouts/dashboardContext.types'
+import type {
+  AnalyticsBuckets,
+  DemographicsBucket,
+  OccupancyBucket,
+} from '../types/dashboard.types'
 
-const occupancyValues = [150, 155, 152, 156, 154, 158, 157, 162, 159, 164, 161, 174, 175, 177, 170, 163, 181, 195]
-const maleValues = [180, 184, 181, 184, 183, 186, 184, 188, 185, 190, 188, 197, 199, 201, 196, 190, 198, 202, 205, 207, 202]
-const femaleValues = [135, 137, 136, 138, 137, 139, 138, 141, 139, 143, 141, 147, 149, 148, 143, 141, 148, 151, 154, 153, 149]
+export interface OccupancyChartPoint {
+  label: string
+  count: number | null
+}
 
-export const occupancyChartData = Array.from({ length: 21 }, (_, index) => {
-  const hour = 8 + Math.floor(index / 2)
-  const minute = index % 2 === 0 ? '00' : '30'
+export interface DemographicsChartPoint {
+  label: string
+  male: number
+  female: number
+}
 
-  return {
-    time: `${String(hour).padStart(2, '0')}:${minute}`,
-    count: occupancyValues[index] ?? null,
+export interface DemographicsSegment {
+  name: string
+  value: number
+  color: string
+}
+
+interface TimeBucket {
+  local?: string
+  time?: string
+  hour?: string | number
+  utc?: string | number
+  hourUtc?: string | number
+  hourStartUtc?: string | number
+  bucketStartUtc?: string | number
+  timestamp?: string | number
+  timestampUtc?: string | number
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function getBuckets<T>(response: AnalyticsBuckets<T> | undefined): T[] {
+  if (!response) return []
+  if (Array.isArray(response)) return response as T[]
+  return response.buckets
+    ?? response.hours
+    ?? response.hourlyData
+    ?? response.hourlyBuckets
+    ?? response.occupancyBuckets
+    ?? response.demographicsBuckets
+    ?? response.occupancy
+    ?? response.demographics
+    ?? response.hourlyOccupancy
+    ?? response.hourlyDemographics
+    ?? response.records
+    ?? response.results
+    ?? response.data
+    ?? []
+}
+
+function getTimestamp(bucket: TimeBucket) {
+  return bucket.utc ?? bucket.hourStartUtc ?? bucket.bucketStartUtc ?? bucket.hourUtc ?? bucket.timestampUtc ?? bucket.timestamp
+}
+
+function getDateInfo(bucket: TimeBucket) {
+  const localDateMatch = bucket.local?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+  if (localDateMatch) {
+    const day = Number(localDateMatch[1])
+    const month = Number(localDateMatch[2])
+    const year = Number(localDateMatch[3])
+    return {
+      key: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      label: `${day} ${MONTHS[month - 1] ?? ''}`.trim(),
+    }
   }
-})
 
-export const demographicsChartData = Array.from({ length: 21 }, (_, index) => {
-  const hour = 8 + Math.floor(index / 2)
-  const minute = index % 2 === 0 ? '00' : '30'
-
-  return {
-    time: `${String(hour).padStart(2, '0')}:${minute}`,
-    male: maleValues[index],
-    female: femaleValues[index],
+  const localIsoDateMatch = bucket.local?.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (localIsoDateMatch) {
+    const [, year, month, day] = localIsoDateMatch
+    return { key: `${year}-${month}-${day}`, label: `${Number(day)} ${MONTHS[Number(month) - 1] ?? ''}`.trim() }
   }
-})
 
-export const demographicsBreakdown = [
-  { name: 'Male', value: 55, color: '#86b3b5' },
-  { name: 'Female', value: 45, color: '#b9dfe0' },
-]
+  const timestamp = getTimestamp(bucket)
+  if (typeof timestamp === 'number' || (typeof timestamp === 'string' && /^\d+$/.test(timestamp))) {
+    const numeric = Number(timestamp)
+    const date = new Date(numeric < 1_000_000_000_000 ? numeric * 1000 : numeric)
+    if (!Number.isNaN(date.getTime())) {
+      const year = date.getUTCFullYear()
+      const month = date.getUTCMonth() + 1
+      const day = date.getUTCDate()
+      return {
+        key: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+        label: `${day} ${MONTHS[month - 1]}`,
+      }
+    }
+  }
+  if (typeof timestamp === 'string') {
+    const date = new Date(timestamp)
+    if (!Number.isNaN(date.getTime())) {
+      const year = date.getUTCFullYear()
+      const month = date.getUTCMonth() + 1
+      const day = date.getUTCDate()
+      return {
+        key: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+        label: `${day} ${MONTHS[month - 1]}`,
+      }
+    }
+  }
+  return { key: 'unknown', label: '—' }
+}
+
+function getHourlyLabel(bucket: TimeBucket) {
+  const directValue = bucket.local ?? bucket.time ?? bucket.hour
+  if (typeof directValue === 'string') {
+    const timeMatch = directValue.match(/(?:T|\s)?(\d{1,2}):(\d{2})/)
+    if (timeMatch) return `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`
+  }
+  if (typeof directValue === 'number' && directValue >= 0 && directValue < 24) {
+    return `${String(directValue).padStart(2, '0')}:00`
+  }
+
+  const timestamp = getTimestamp(bucket) ?? directValue
+  if (typeof timestamp === 'number' || (typeof timestamp === 'string' && /^\d+$/.test(timestamp))) {
+    const numeric = Number(timestamp)
+    const date = new Date(numeric < 1_000_000_000_000 ? numeric * 1000 : numeric)
+    if (!Number.isNaN(date.getTime())) return `${String(date.getUTCHours()).padStart(2, '0')}:00`
+  }
+  if (typeof timestamp === 'string') {
+    const date = new Date(timestamp)
+    if (!Number.isNaN(date.getTime())) return `${String(date.getUTCHours()).padStart(2, '0')}:00`
+  }
+  return typeof directValue === 'string' ? directValue : '—'
+}
+
+function finiteNumber(...values: Array<number | undefined>) {
+  return values.find((value) => typeof value === 'number' && Number.isFinite(value))
+}
+
+function usesDailyBuckets(range: DashboardDateRange) {
+  return range === 'Last 7 days' || range === 'Last 30 days'
+}
+
+export function getOccupancyChartData(
+  response: AnalyticsBuckets<OccupancyBucket> | undefined,
+  range: DashboardDateRange,
+): OccupancyChartPoint[] {
+  const buckets = getBuckets(response)
+  if (!usesDailyBuckets(range)) {
+    return buckets.map((bucket) => ({
+      label: getHourlyLabel(bucket),
+      count: finiteNumber(bucket.avg, bucket.occupancy, bucket.occupancyCount, bucket.averageOccupancy, bucket.avgOccupancy, bucket.count, bucket.value) ?? null,
+    }))
+  }
+
+  const daily = new Map<string, { label: string; count: number }>()
+  buckets.forEach((bucket) => {
+    const value = finiteNumber(bucket.avg, bucket.occupancy, bucket.occupancyCount, bucket.averageOccupancy, bucket.avgOccupancy, bucket.count, bucket.value)
+    if (value === undefined) return
+    const date = getDateInfo(bucket)
+    const point = daily.get(date.key) ?? { label: date.label, count: 0 }
+    point.count += value
+    daily.set(date.key, point)
+  })
+  return [...daily.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([, point]) => ({ label: point.label, count: point.count }))
+}
+
+export function getDemographicsChartData(
+  response: AnalyticsBuckets<DemographicsBucket> | undefined,
+  range: DashboardDateRange,
+): DemographicsChartPoint[] {
+  const buckets = getBuckets(response)
+  if (!usesDailyBuckets(range)) {
+    return buckets.map((bucket) => ({
+      label: getHourlyLabel(bucket),
+      male: finiteNumber(bucket.male, bucket.maleCount) ?? 0,
+      female: finiteNumber(bucket.female, bucket.femaleCount) ?? 0,
+    }))
+  }
+
+  const daily = new Map<string, { label: string; male: number; female: number }>()
+  buckets.forEach((bucket) => {
+    const male = finiteNumber(bucket.male, bucket.maleCount)
+    const female = finiteNumber(bucket.female, bucket.femaleCount)
+    if (male === undefined && female === undefined) return
+    const date = getDateInfo(bucket)
+    const point = daily.get(date.key) ?? { label: date.label, male: 0, female: 0 }
+    point.male += male ?? 0
+    point.female += female ?? 0
+    daily.set(date.key, point)
+  })
+  return [...daily.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([, point]) => point)
+}
+
+export function getDemographicsBreakdown(response: AnalyticsBuckets<DemographicsBucket> | undefined): DemographicsSegment[] {
+  const buckets = getBuckets(response)
+  const male = buckets.reduce((total, bucket) => total + (finiteNumber(bucket.male, bucket.maleCount) ?? 0), 0)
+  const female = buckets.reduce((total, bucket) => total + (finiteNumber(bucket.female, bucket.femaleCount) ?? 0), 0)
+  const total = male + female
+  if (total === 0) return []
+
+  const malePercent = Math.round((male / total) * 100)
+  return [
+    { name: 'Male', value: malePercent, color: '#86b3b5' },
+    { name: 'Female', value: 100 - malePercent, color: '#b9dfe0' },
+  ]
+}
+
+export function getTotalOccupancy(points: OccupancyChartPoint[]) {
+  const values = points.flatMap((point) => point.count === null ? [] : [point.count])
+  if (values.length === 0) return '—'
+  const total = values.reduce((sum, value) => sum + value, 0)
+  return Math.round(total).toLocaleString()
+}

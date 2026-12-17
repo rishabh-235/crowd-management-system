@@ -4,11 +4,20 @@ export const API_ENDPOINTS = {
   auth: {
     login: '/auth/login',
   },
-  dashboard: {
-    overview: '/dashboard/overview',
+  analytics: {
+    footfall: '/analytics/footfall',
+    dwell: '/analytics/dwell',
+    occupancy: '/analytics/occupancy',
+    demographics: '/analytics/demographics',
+    entryExit: '/analytics/entry-exit',
   },
-  entries: {
-    list: '/entries',
+  simulation: {
+    start: '/sim/start',
+    stop: '/sim/stop',
+  },
+  sites: {
+    list: '/sites',
+    detail: (siteId: string) => `/sites/${encodeURIComponent(siteId)}`,
   },
   alerts: {
     list: '/alerts',
@@ -33,7 +42,7 @@ export const APP_ROUTES = {
   entries: '/entries',
 } as const
 
-export const DEFAULT_PAGE_SIZE = 20
+export const DEFAULT_PAGE_SIZE = 50
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
 
 export const ALERT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const

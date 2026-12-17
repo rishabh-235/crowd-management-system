@@ -1,20 +1,17 @@
-import type { CSSProperties } from 'react'
+import type { EntryExitRecord } from '../types/entries.types'
+import { formatDwellMinutes, formatEntryTime } from '../../../lib/formatters'
 
-export interface EntryRow {
-  name: string
-  sex: 'Female' | 'Male'
-  entry: string
-  exit: string
-  dwell: string
-  colors: [string, string]
-}
+export default function EntryTableRow({ row }: { row: EntryExitRecord }) {
+  const initials = row.personName.split(' ').map((part) => part[0]).join('').slice(0, 2)
 
-export default function EntryTableRow({ row }: { row: EntryRow }) {
-  const initials = row.name.split(' ').map((part) => part[0]).join('')
   return (
     <tr>
-      <td><div className="entry-name-cell"><span className="entry-avatar" style={{ '--avatar-top': row.colors[0], '--avatar-bottom': row.colors[1] } as CSSProperties} aria-hidden="true">{initials}</span><span>{row.name}</span></div></td>
-      <td>{row.sex}</td><td>{row.entry}</td><td>{row.exit}</td><td>{row.dwell}</td>
+      <td><div className="entry-name-cell"><span className="entry-avatar" aria-hidden="true">{initials}</span><span>{row.personName}</span></div></td>
+      <td>{row.zoneName}</td>
+      <td>{row.severity}</td>
+      <td>{formatEntryTime(row.entryLocal)}</td>
+      <td>{formatEntryTime(row.exitLocal)}</td>
+      <td>{row.dwellMinutes === null ? '—' : formatDwellMinutes(row.dwellMinutes)}</td>
     </tr>
   )
 }
